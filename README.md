@@ -1,93 +1,337 @@
-# AI14 TD Docker
+# Rendu TD AI14
 
+Auteurs : Nam Khanh Nguyen et Yechao Sun
 
+## Exercice 2 : Base de Données (Postgres)
 
-## Getting started
+1. **Récupérer une image Postgres :**
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+   * **docker pull postgres** // Télécharge la dernière version de l'image PostgreSQL depuis Docker Hub.
+   * **docker images** // Consulter les images existantes
+   * **docker inspect postgres** // Consulter une image spécifique
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+2. **Lancer un conteneur BD Postgres :**
 
-## Add your files
+   Commande :
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+   ```bash
+   docker run --name Mypsql -p 5432:5432 -e POSTGRES_PASSWORD=MyPassword -d postgres
+   ```
 
+   * `--name Mypsql` donne un nom au conteneur.
+   * `-p 5432:5432` mappe le port 5432 de la machine hôte au port 5432 du conteneur (port par défaut pour Postgres).
+   * `-e POSTGRES_PASSWORD=MyPassword` configure le mot de passe de l'utilisateur `postgres`.
+   * `-d` exécute le conteneur en arrière-plan (mode détaché).
+   * `postgres` est l'image à utiliser.
+
+3. **Lancer un conteneur Adminer (gestionnaire de base de données) :**
+
+   Commande :
+
+   ```bash
+   docker run --name myadminer -p 8080:8080 -d adminer
+   ```
+
+    * `--name myadminer` nomme le conteneur.
+    * `-p 8080:8080` mappe le port 8080 du conteneur au port 8080 de l'hôte.
+    * `-d` exécute en mode détaché.
+    * `adminer` est l'image à utiliser. Adminer est un outil de gestion de base de données léger.
+
+4. **Se connecter à la base de données via Adminer :**
+
+   * Accéder à `http://localhost:8080` dans un navigateur. Les informations de connexion sont :
+     * **System:** `postgres`
+     * **Server:** `172.17.0.1`
+     * **Username:** `postgres`
+     * **Password:** `MyPassword`
+     * **Database:** `postgres`
+
+5. **Utiliser Adminer pour manipuler la base de données :**
+
+    * Pour créer une table "user" :
+      * Cliquer sur "Create table"
+      * Nommer-la "user"
+      * Ajouter les colonnes nécessaires (par exemple, id, nom, email)
+
+    * Pour ajouter des lignes :
+      * Sélectionner la table "user"
+      * Cliquer sur "New item"
+      * Remplisser les champs et sauvegarder
+
+    * Pour afficher le contenu :
+      * Sélectionner la table "user"
+      * Cliquer sur "Select data"
+
+6. **Afficher les logs et la consommation des ressources des conteneurs :**
+
+   Commandes :
+
+   ```bash
+   docker logs Mypsql
+   docker stats Mypsql
+   ```
+
+     * `docker logs Mypsql` montre les logs du conteneur `Mypsql`.
+     * `docker stats Mypsql` affiche la consommation de ressources (CPU, mémoire) en temps réel pour le conteneur `Mypsql`.
+
+7. **Fichier Docker-Compose pour simplifier la configuration :**
+
+   ```yaml
+   version: '3.1'
+   services:
+     db:
+       image: postgres
+       restart: always
+       ports:
+         - "5432:5432"
+       environment:
+         POSTGRES_PASSWORD: example
+     adminer:
+       image: adminer
+       restart: always
+       ports:
+         - "8080:8080"
+   ```
+
+   * Nous définissons deux services : db (PostgreSQL) et adminer.
+   * Pour db, nous spécifions l'image PostgreSQL, configurons un redémarrage automatique, mappons les ports et définissons le mot de passe.
+   * Pour adminer, nous spécifions l'image Adminer, configurons un redémarrage automatique et mappons les ports.
+
+   * Pour lancer  :
+     * Mettre le fichier **docker-compose.yml** dans le répertoire actuel
+     * **docker-compose up -d**
+     * **docker-compose down** pour arrêter les conteneurs
+
+## Exercice 3 : Proxy Web
+
+1. **Créer deux sites web simples avec deux serveurs web (Nginx) :**
+
+   Fichier `docker-compose.yml` pour les deux serveurs web :
+
+   ```yaml
+   version: '3'
+
+    services:
+    web1:
+        image: nginx
+        volumes:
+        - ./web1:/usr/share/nginx/html
+
+    web2:
+        image: nginx
+        volumes:
+        - ./web2:/usr/share/nginx/html
+
+    proxy:
+        image: nginx
+        volumes:
+        - ./proxy-conf:/etc/nginx/conf.d
+        ports:
+        - "80:80"
+        depends_on:
+        - web1
+        - web2
+   ```
+
+    * a. Création de deux sites web simples (web1 et web2) :
+      * Nous utilisons l'image nginx pour les deux services web.
+      * Les volumes mappent les répertoires locaux ./web1 et ./web2 aux répertoires de contenu de Nginx dans les conteneurs.
+      * Cela permet de servir du contenu statique différent pour chaque site.
+
+    * b. Création d'un serveur proxy :
+      * Nous utilisons également une image nginx pour le proxy.
+      * Le volume ./proxy-conf:/etc/nginx/conf.d permet de monter notre configuration de proxy personnalisée.
+      * Le port 80 du conteneur est exposé sur le port 80 de l'hôte.
+      depends_on assure que les services web1 et web2 sont démarrés avant le proxy.
+
+    * Pour que cette configuration fonctionne correctement, on crée la structure de répertoires comme suivante :
+
+    ```bash
+    projet/
+    ├── docker-compose.yml
+    ├── web1/
+    │   └── index.html
+    ├── web2/
+    │   └── index.html
+    └── proxy-conf/
+        └── default.conf
+    ```
+
+    * Fichier de configuration du proxy (`proxy-conf/default.conf`) : On utilise le fichier fourni dans l'énoncé :
+
+    ```nginx
+    server {
+        listen 80;
+        server_name site1.localhost;
+        location / {
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_buffering off;
+            proxy_request_buffering off;
+            proxy_http_version 1.1;
+            proxy_intercept_errors on;
+            proxy_pass http://web1:80;
+        }
+    }
+
+    server {
+        listen 80;
+        server_name site2.localhost;
+        location / {
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_buffering off;
+            proxy_request_buffering off;
+            proxy_http_version 1.1;
+            proxy_intercept_errors on;
+            proxy_pass http://web2:80;
+        }
+    }
+    ```
+
+    * Explication du fichier de configuration :
+      * Deux blocs server sont définis, un pour chaque site.
+      * Chaque bloc écoute sur le port 80 et répond à un nom de serveur spécifique (site1.localhost et site2.localhost).
+      * Les directives proxy_set_header configurent les en-têtes HTTP pour le proxy inverse.
+      proxy_pass redirige les requêtes vers le service approprié (web1 ou web2).
+
+    * Créer les répertoires web1 et web2 dans le répertoire actuel et y placer des fichiers HTML affichables, par exemple `web1/index.html` :
+
+   ```html
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>Site 1</title>
+    </head>
+    <body>
+        <h1>Welcome to Web1!</h1>
+        <p>This is the homepage for Web1</p>
+    </body>
+    </html>
+    ```
+
+    `web2/index.html` :
+
+     ```html
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>Site 2</title>
+    </head>
+    <body>
+        <h1>Welcome to Web2!</h1>
+        <p>This is the homepage for Web2</p>
+    </body>
+    </html>
+    ```
+
+   * Démarrer Docker dans le répertoire actuel : **docker-compose up -d**.
+   * Tester : accéder à http://site1.localhost (et http://site2.localhost) et il va afficher le contenu placé dans le fichier HTML.
+
+## Exercice 4 : Traefik
+
+Traefik est un reverse proxy et un load balancer qui facilite le déploiement de microservices. Il s'intègre  bien avec Docker et offre des fonctionnalités utiles comme la découverte automatique de services et le support de Let's Encrypt pour les certificats SSL/TLS.
+
+Les différentes étapes de cet exercice sont les suivantes :
+
+1. Créer un fichier docker-compose.yml pour Traefik et le service whoami
+2. Expliquer la configuration
+3. Lancer les services et les tester
+
+Commençons par créer le fichier docker-compose.yml :
+
+```yaml
+version: "3.3"
+
+services:
+
+  traefik:
+    image: "traefik:v3.1"
+    container_name: "traefik"
+    command:
+      #- "--log.level=DEBUG"
+      - "--api.insecure=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entryPoints.web.address=:80"
+    ports:
+      - "80:80"
+      - "8080:8080"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+
+  whoami:
+    image: "traefik/whoami"
+    container_name: "simple-service"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.whoami.rule=Host(`whoami.localhost`)"
+      - "traefik.http.routers.whoami.entrypoints=web"
 ```
-cd existing_repo
-git remote add origin https://gitlab.utc.fr/sunyecha/ai14-td-docker.git
-git branch -M main
-git push -uf origin main
-```
 
-## Integrate with your tools
+Explication de la configuration :
 
-- [ ] [Set up project integrations](https://gitlab.utc.fr/sunyecha/ai14-td-docker/-/settings/integrations)
+1. Service Traefik :
+   * Utilise l'image `traefik:v3.1`
+   * Configuration via les commandes :
+     * `--api.insecure=true` : Active l'API Traefik en mode non sécurisé (à utiliser uniquement en développement)
+     * `--providers.docker=true` : Permet à Traefik de détecter les services Docker
+     * `--providers.docker.exposedbydefault=false` : N'expose pas automatiquement tous les conteneurs
+     * `--entrypoints.web.address=:80` : Définit un point d'entrée nommé "web" sur le port 80
+   * Ports exposés :
+     * 80:80 pour le trafic HTTP
+     * 8080:8080 pour le dashboard Traefik
+   * Volume :
+     * Monte le socket Docker pour permettre à Traefik d'interagir avec Docker
 
-## Collaborate with your team
+2. Service Whoami :
+   * Utilise l'image `traefik/whoami`, un service simple qui renvoie des informations sur la requête HTTP
+   * Labels :
+     * `traefik.enable=true` : Permet à Traefik de gérer ce service
+     * `traefik.http.routers.whoami.rule=Host(`whoami.localhost`)` : Définit la règle de routage basée sur le nom d'hôte
+     * `traefik.http.routers.whoami.entrypoints=web` : Utilise le point d'entrée "web" défini précédemment
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+Pour tester cette configuration :
 
-## Test and Deploy
+1. Sauvegarder le fichier docker-compose.yml dans un nouveau répertoire.
 
-Use the built-in continuous integration in GitLab.
+2. Dans ce répertoire, exécuter :
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+   ```bash
+   docker-compose up -d
+   ```
 
-***
+3. Ajouter l'entrée suivante au fichier hosts :
 
-# Editing this README
+   ```bash
+   127.0.0.1 whoami.localhost
+   ```
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+4. Tester les services :
+   * Accéder à `http://whoami.localhost` dans le navigateur. On voit les informations renvoyées par le service whoami.
+   * Accéder à `http://localhost:8080` pour voir le dashboard Traefik.
 
-## Suggestions for a good README
+5. Pour voir les logs en temps réel :
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+   ```bash
+   docker-compose logs -f
+   ```
 
-## Name
-Choose a self-explaining name for your project.
+6. Pour arrêter les services :
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+   ```bash
+   docker-compose down
+   ```
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+Cette configuration démontre comment Traefik peut être utilisé comme reverse proxy pour des services Docker. Il détecte automatiquement les nouveaux services et les rend accessibles selon les règles définies dans leurs labels.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+Avantages de Traefik par rapport à la configuration Nginx de l'exercice précédent :
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+1. Traefik détecte les nouveaux services et les configure automatiquement.
+2. Pas besoin de reconfigurer le proxy lors de l'ajout de nouveaux services.
+3. Offre une vue d'ensemble des services et des routes.
+4. Support de Let's Encrypt intégré ce qui la mise en place de HTTPS.
