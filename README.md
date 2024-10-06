@@ -334,4 +334,4 @@ Avantages de Traefik par rapport à la configuration Nginx de l'exercice précé
 1. Traefik détecte les nouveaux services et les configure automatiquement.
 2. Pas besoin de reconfigurer le proxy lors de l'ajout de nouveaux services.
 3. Offre une vue d'ensemble des services et des routes.
-4. Support de Let's Encrypt intégré ce qui la mise en place de HTTPS.
+4. Support de Let's Encrypt intégré ce qui facilite la mise en place de HTTPS.
